@@ -671,6 +671,7 @@ class MPLImagePlotter(BaseMPLPlotter):
 
         self.image_plot = None
         self.background = None
+        self._img_data = None
 
         self.fig, self.ax = plt.subplots(figsize=self.figsize)
         self.fig.tight_layout(pad=0)
@@ -681,12 +682,16 @@ class MPLImagePlotter(BaseMPLPlotter):
 
     def process(self, data, cur_time):
         """Process new image data and update display."""
-        img_data = np.asarray(data)
+        self._img_data = np.asarray(data)
+        super().process(data, cur_time)
+
+    def _update_plot(self):
+        img_data = self._img_data
 
         vmin, vmax = np.min(img_data), np.max(img_data)
 
         current_vmin, current_vmax = self.image_plot.get_clim()
-        if vmin != current_vmin or vmax != current_vmax:
+        if self.background is None or vmin != current_vmin or vmax != current_vmax:
             self.image_plot.set_clim(vmin, vmax)
             self.fig.canvas.draw()
             self.background = self.fig.canvas.copy_from_bbox(self.ax.bbox)
@@ -704,6 +709,7 @@ class MPLImagePlotter(BaseMPLPlotter):
         self.ax = None
         self.image_plot = None
         self.background = None
+        self._img_data = None
 
 
 def _project_to_plane(normal: np.ndarray, *arrays: np.ndarray) -> tuple[np.ndarray, ...]:
@@ -760,6 +766,7 @@ class MPLVectorFieldPlotter(BaseMPLPlotter):
         self._quivers = []
         self._twist_arcs = []
         self._twist_heads = []
+        self._pending_data = None
         n = len(xy)
 
         # Sign that maps positive twist (right-hand rule about normal) to a counter-clockwise sweep in the projected
@@ -829,8 +836,12 @@ class MPLVectorFieldPlotter(BaseMPLPlotter):
 
     def process(self, data, cur_time):
         """Process new vector data and update each subplot's quiver (and the twist overlay when enabled)."""
+        self._pending_data = data
+        super().process(data, cur_time)
+
+    def _update_plot(self):
         is_twist = self._twist_scale_factor is not None
-        vectors_data, twist_data = data if is_twist else (data, None)
+        vectors_data, twist_data = self._pending_data if is_twist else (self._pending_data, None)
         # Promote a bare (N, 3) field to a single-subplot (K, N, 3) stack.
         vectors_all = np.asarray(vectors_data)
         if vectors_all.ndim == 2:
@@ -896,3 +907,4 @@ class MPLVectorFieldPlotter(BaseMPLPlotter):
         self._twist_scale_factor = None
         self._twist_max_magnitude = None
         self._twist_sign = None
+        self._pending_data = None

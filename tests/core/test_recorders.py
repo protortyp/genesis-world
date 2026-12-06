@@ -505,5 +505,52 @@ def test_video_writer(tmp_path):
             assert sum(1 for _ in container.decode(video=0)) == STEPS + 1
 
 
+@pytest.mark.required
+def test_mpl_image_and_vector_field_plotter_save_video(tmp_path, mpl_agg_backend):
+    STEPS = 5
+
+    scene = gs.Scene(
+        show_viewer=False,
+        show_FPS=False,
+    )
+    box = scene.add_entity(
+        morph=gs.morphs.Box(
+            size=(0.1, 0.1, 0.1),
+            pos=(0.0, 0.0, 1.0),
+        )
+    )
+
+    positions = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]])
+    image_video_path = tmp_path / "image_plot.mp4"
+    vector_video_path = tmp_path / "vector_field_plot.mp4"
+
+    scene.add_recorder(
+        data_func=lambda: np.full((4, 4), float(box.get_pos()[2])),
+        rec_options=gs.recorders.MPLImagePlot(
+            save_to_filename=image_video_path,
+            show_window=False,
+        ),
+    )
+    scene.add_recorder(
+        data_func=lambda: np.tile(np.array([0.1, 0.0, 0.0]), (len(positions), 1)),
+        rec_options=gs.recorders.MPLVectorFieldPlot(
+            positions=positions,
+            normal=(0.0, 0.0, 1.0),
+            save_to_filename=vector_video_path,
+            show_window=False,
+        ),
+    )
+
+    scene.build()
+    for _ in range(STEPS):
+        scene.step()
+    scene.stop_recording()
+
+    for video_path in (image_video_path, vector_video_path):
+        assert video_path.exists(), f"Recorded video file {video_path} should exist"
+        with av.open(video_path) as container:
+            assert sum(1 for _ in container.decode(video=0)) == STEPS + 1
+
+
 if __name__ == "__main__":
     globals()[sys.argv[1]](sys.argv[2:])
